@@ -15,8 +15,8 @@ classifiers = [
     "Programming Language :: Python",
     "Programming Language :: Python :: 3",
 ]
-dependencies = ["ziglang==0.16.0"]
-version = "0.16.0"
+dependencies = ["ziglang==0.17.1"]
+version = "0.17.1"
 
 [project.urls]
 Homepage = "https://github.com/ffelixg/import_zig"

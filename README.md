@@ -13,7 +13,7 @@ One fun thing about creating Python extensions with Zig is that you don't need t
 ## Requirements
 
 - Python 3.10 or newer.
-- The package installs and invokes `ziglang==0.15.1`.
+- The package installs and invokes `ziglang==0.17.1`.
 - Python development headers must be available so Zig can compile against the Python C API. On Linux this usually means installing `python3-dev` or `python3-devel`.
 
 ## Quick start

@@ -95,10 +95,10 @@ pub fn zig_to_py(value: anytype) !*py.PyObject {
             @compileError(std.fmt.comptimePrint("Unsupported zig to python conversion for pointer type {}", .{info})),
         .@"struct" => |info| blk: {
             if (info.is_tuple) {
-                const tuple = py.PyTuple_New(info.fields.len) orelse return PyErr;
+                const tuple = py.PyTuple_New(info.field_names.len) orelse return PyErr;
                 errdefer py.Py_DECREF(tuple);
-                inline for (info.fields, 0..) |field, i_field| {
-                    const py_value = try zig_to_py(@field(value, field.name));
+                inline for (info.field_names, 0..) |field_name, i_field| {
+                    const py_value = try zig_to_py(@field(value, field_name));
                     if (py.PyTuple_SetItem(tuple, @intCast(i_field), py_value) == -1) {
                         py.Py_DECREF(py_value);
                         return PyErr;
@@ -108,12 +108,12 @@ pub fn zig_to_py(value: anytype) !*py.PyObject {
             } else {
                 const type_name = @typeName(@TypeOf(value));
                 const tuple_type = struct_tuple_map.get(type_name) orelse blk_tp: {
-                    var fields: [info.fields.len + 1]py.PyStructSequence_Field = undefined;
+                    var fields: [info.field_names.len + 1]py.PyStructSequence_Field = undefined;
                     fields[fields.len - 1] = py.PyStructSequence_Field{ .doc = null, .name = null };
-                    inline for (info.fields, 0..) |field, i_field| {
+                    inline for (info.field_names, info.field_types, 0..) |field_name, field_type, i_field| {
                         fields[i_field] = py.PyStructSequence_Field{
-                            .doc = "Zig type for this field is " ++ @typeName(field.type),
-                            .name = field.name,
+                            .doc = "Zig type for this field is " ++ @typeName(field_type),
+                            .name = field_name,
                         };
                     }
 
@@ -140,8 +140,8 @@ pub fn zig_to_py(value: anytype) !*py.PyObject {
 
                 const tuple = py.PyStructSequence_New(tuple_type) orelse return PyErr;
                 errdefer py.Py_DECREF(tuple);
-                inline for (info.fields, 0..) |field, i_field| {
-                    const py_value = try zig_to_py(@field(value, field.name));
+                inline for (info.field_names, 0..) |field_name, i_field| {
+                    const py_value = try zig_to_py(@field(value, field_name));
                     py.PyStructSequence_SetItem(tuple, @intCast(i_field), py_value);
                 }
                 break :blk tuple;
@@ -241,20 +241,20 @@ pub fn py_to_zig(zig_type: type, py_value: *py.PyObject, allocator: ?std.mem.All
         },
         .@"struct" => |info| {
             var zig_value: zig_type = undefined;
-            if (info.fields.len == 0) {
+            if (info.field_names.len == 0) {
                 return zig_value;
             }
             if (py.PyDict_Check(py_value) != 0) {
                 comptime var n_fields = 0;
-                inline for (info.fields) |field| {
+                inline for (info.field_names, info.field_types) |field_name, field_type| {
                     const py_value_inner = py.PyDict_GetItemString(
                         py_value,
-                        field.name,
+                        field_name,
                     ) orelse {
-                        return raise(.TypeError, "Could not get dict value for key={s}", .{field.name});
+                        return raise(.TypeError, "Could not get dict value for key={s}", .{field_name});
                     };
-                    @field(zig_value, field.name) = try py_to_zig(
-                        field.type,
+                    @field(zig_value, field_name) = try py_to_zig(
+                        field_type,
                         py_value_inner,
                         allocator,
                     );
@@ -267,11 +267,11 @@ pub fn py_to_zig(zig_type: type, py_value: *py.PyObject, allocator: ?std.mem.All
                 }
             } else {
                 comptime var n_fields = 0;
-                inline for (info.fields) |field| {
+                inline for (info.field_names, info.field_types) |field_name, field_type| {
                     const py_value_inner = py.PySequence_GetItem(py_value, n_fields) orelse return PyErr;
                     defer py.Py_DECREF(py_value_inner);
-                    @field(zig_value, field.name) = try py_to_zig(
-                        field.type,
+                    @field(zig_value, field_name) = try py_to_zig(
+                        field_type,
                         py_value_inner,
                         allocator,
                     );

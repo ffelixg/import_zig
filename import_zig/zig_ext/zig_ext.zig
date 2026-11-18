@@ -24,16 +24,16 @@ fn list_to_arr(T: type, list: *std.SinglyLinkedList) [list.len()]T {
 var zig_ext_methods = blk: {
     var methods = std.SinglyLinkedList{};
 
-    for (@typeInfo(zig_file).@"struct".decls) |fn_decl| {
-        const zig_func = @field(zig_file, fn_decl.name);
+    for (@typeInfo(zig_file).@"struct".decl_names) |fn_name| {
+        const zig_func = @field(zig_file, fn_name);
         if (@typeInfo(@TypeOf(zig_func)) != .@"fn") continue;
         const fn_info = @typeInfo(@TypeOf(zig_func)).@"fn";
 
         var i_allocator: isize = -1;
-        const arg_type = std.meta.Tuple(&T: {
-            var types: [fn_info.params.len]type = undefined;
-            for (fn_info.params, 0..) |param, i_type| {
-                const T = param.type.?;
+        const arg_type = @Tuple(&T: {
+            var types: [fn_info.param_types.len]type = undefined;
+            for (fn_info.param_types, 0..) |param, i_type| {
+                const T = param.?;
                 types[i_type] = T;
                 if (T == std.mem.Allocator) {
                     if (i_allocator != -1) {
@@ -44,8 +44,9 @@ var zig_ext_methods = blk: {
             }
             break :T types;
         });
+        const arg_info = @typeInfo(arg_type).@"struct";
 
-        const n_py_args = if (i_allocator != -1) fn_info.params.len - 1 else fn_info.params.len;
+        const n_py_args = if (i_allocator != -1) fn_info.param_types.len - 1 else fn_info.param_types.len;
 
         const wrapper = struct {
             fn wrapper(_: ?*py.PyObject, py_args: [*]*py.PyObject, n_py_args_runtime: isize) callconv(.c) ?*py.PyObject {
@@ -57,13 +58,13 @@ var zig_ext_methods = blk: {
                     pyu.raise(.Exception, "Expected {} arguments, received {}", .{ n_py_args, n_py_args_runtime }) catch {};
                     return null;
                 }
-                inline for (@typeInfo(arg_type).@"struct".fields, 0..) |field, i_field| {
+                inline for (arg_info.field_names, arg_info.field_types, 0..) |field_name, field_type, i_field| {
                     if (i_field == i_allocator) {
-                        @field(args, field.name) = allocator;
+                        @field(args, field_name) = allocator;
                         continue;
                     }
                     const py_arg = py_args[i_field - @intFromBool(i_allocator != -1 and i_field > i_allocator)];
-                    @field(args, field.name) = pyu.py_to_zig(field.type, py_arg, allocator) catch {
+                    @field(args, field_name) = pyu.py_to_zig(field_type, py_arg, allocator) catch {
                         pyu.raise(.Exception, "Error converting function arguments to zig types", .{}) catch {};
                         return null;
                     };
@@ -90,7 +91,7 @@ var zig_ext_methods = blk: {
 
         var my_node = MyNode{
             .data = py.PyMethodDef{
-                .ml_name = fn_decl.name,
+                .ml_name = fn_name,
                 .ml_meth = @ptrCast(&wrapper),
                 .ml_flags = py.METH_FASTCALL,
                 .ml_doc = null,
