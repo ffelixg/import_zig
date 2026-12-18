@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools"]
+requires = ["setuptools>=77.0.3"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -9,9 +9,9 @@ description = "Compile and import Zig functions at runtime without building a pa
 readme = "README.md"
 requires-python = ">=3.10"
 keywords = ["zig", "ziglang", "import", "compile"]
-license = {text = "MIT"}
+license = "MIT"
+license-files = ["LICENSE"]
 classifiers = [
-    "License :: OSI Approved :: MIT License",
     "Programming Language :: Python",
     "Programming Language :: Python :: 3",
 ]
@@ -23,8 +23,8 @@ Homepage = "https://github.com/ffelixg/import_zig"
 Issues = "https://github.com/ffelixg/import_zig/issues"
 
 [tool.setuptools]
-py-modules = ["import_zig"]
 packages = ["import_zig"]
+include-package-data = false
 
 [tool.setuptools.package-data]
 import_zig = [
